@@ -1,0 +1,1841 @@
+import pandas as pd
+import tkinter as tk
+from tkinter import filedialog, messagebox, scrolledtext
+from datetime import datetime
+from difflib import SequenceMatcher
+import re
+from docx import Document
+from docx.shared import Pt
+from PIL import Image, ImageTk
+import time
+from tkinter import ttk
+import os
+
+# =========================================================
+# НАЛАШТУВАННЯ
+# =========================================================
+
+district_dict = {
+    10: "Одеський",
+    140: "Білгород-Дністровський",
+    160: "Березівський",
+    170: "Болградський",
+    200: "Ізмаїльський",
+    250: "Подільський",
+    300: "Роздільнянський"
+}
+
+place_code_dict = {
+1:"Автостоянка/Паркінг",2:"Адмін приміщення",3:"Атріум",4:"Альтанка",5:"Багажник авто",
+6:"Балкон/Лоджія",7:"Банкомат",8:"Баня/Сауна",9:"Бар",10:"Бібліотека",
+11:"Бокс",12:"Бункер",13:"Буфет",14:"Ванна/Туалет",15:"Відсік двигуна",
+16:"Віконний блок",17:"Вентканал",18:"Веранда/Тераса",19:"Вестибюль",20:"Галерея",
+21:"Гараж",22:"Гардероб",23:"Глядацька зала",24:"Горище",25:"Громадський туалет",
+26:"Двері/Ворота",27:"Дерево/Паркан",28:"Електроопора",29:"Електрощитова",30:"Естакада",
+31:"Ємність/Резервуар",32:"Житлова кімната",33:"Зала ЕОМ",34:"Музей/Виставка",
+35:"Зала очікування",36:"Зупинка транспорту",37:"Виробниче приміщення",
+38:"Кабельний тунель",39:"Салон авто",40:"Кабіна ліфта",41:"Кіноапаратна",
+42:"Клас/Аудиторія",43:"Комунікаційна шахта",44:"Комора",
+45:"Комунікаційна шафа",46:"Монумент мистецтва",47:"Коридор",
+48:"Кормокухня",49:"Котельня (дахова/прибуд.)",50:"Кузов",51:"Кухня",
+52:"Лабораторія",53:"Лава",54:"Машвідділення ліфта",55:"Контейнер",
+56:"Обідня зала",57:"Дит./спорт майданчик",58:"Операційна зала",
+59:"Основне виробництво",60:"Офіс",61:"АЗС колонка",62:"Купе",
+63:"Перекриття стелі",64:"Підсобне приміщення",65:"Підвал",
+66:"Під’їзд",67:"Підлога",68:"Пневмокомунікації",
+69:"Побутове приміщення",70:"Дах/Покрівля",
+71:"Поштова скринька",72:"Прибудова",
+73:"Курильня",74:"Приміщення тварин",
+75:"Енергоустановка",76:"Приміщення консьєржа",
+77:"Приміщення котельні",78:"Побутобслуговування",
+79:"Спортзал",80:"Теплогенераторна",
+81:"Проміжний склад",82:"Радіовузол",
+83:"Рекламний щит",84:"Склад",
+85:"Сміттєзбірник",86:"Сміттєпровід",
+87:"Сміття",88:"Спортивна зала",
+89:"Стіна/Перегородка",90:"Архів",
+91:"Сходова клітка",92:"Сушильна камера",
+93:"Суха рослинність",94:"Сцена",
+95:"Тамбур",96:"Тепломережа",
+97:"Дорожні техзасоби",98:"Технічний поверх",
+99:"Торгова зала",100:"Торговий ряд",
+101:"Узбіччя дороги",102:"Урна",
+103:"Фарбкамера",104:"Фасад",
+105:"Фойє",106:"Цехова комора",
+107:"Шахта ліфта",108:"Інше місце"
+}
+
+object_code_dict = {
+1601:"Торф поле (торфовище)",
+1602:"Поле зерн культ",
+1603:"Поле тех куль",
+1604:"С/г тер(сади, пасовища, луки)",
+1605:"Приро-зап тер",
+1701:"Тер житл забуд",
+1702:"Місця заг корист",
+1703:"Тер поза меж НП",
+1704:"Тер підпр",
+1705:"Відкр склад лісомат",
+1706:"Тер будмайд",
+1707:"Полігон ТПВ"
+}
+
+selected_district_codes = list(district_dict.keys())
+district_vars = {}
+object_vars = {}
+month_vars = {}
+
+
+
+reason_code_dict = {
+1:"Підпал",
+
+2:"Недоліки конструкції, виготовлення і монтажу виробничого обладнання",
+3:"Порушення технологічного регламенту",
+4:"Електростатичний розряд",
+5:"Руйнування рухомих вузлів та деталей",
+6:"Несправність системи охолодження, тертя поверхонь",
+7:"Несправність або відсутність іскрогасячого обладнання",
+8:"Інші несправності виробничого обладнання",
+
+9:"Коротке замикання електромережі",
+10:"Перенавантаження електромережі",
+11:"Перехідні опори",
+12:"Іскріння працюючих електропристроїв",
+13:"Механічне пошкодження ізоляції",
+14:"Порушення правил монтажу електроустановок",
+15:"Порушення правил експлуатації електропобутових приладів",
+16:"Порушення правил ПБ при експлуатації електромереж",
+
+17:"Порушення ПБ при проведенні газозварювальних робіт",
+18:"Порушення ПБ при проведенні електрозварювальних робіт",
+
+19:"Вибух",
+20:"Самозаймання речей та матеріалів",
+
+21:"Недолік конструкції печей та димарів",
+22:"Порушення правил ПБ при експлуатації печей",
+
+23:"Недолік конструкції теплогенеруючих агрегатів",
+24:"Порушення правил монтажу теплогенеруючих агрегатів",
+25:"Порушення ПБ при експл. теплогенеруючих агрегатів",
+
+26:"Неправ. влаштування газових, гасових та бензинових приладів",
+27:"Несправ. побут. газових, гасових та бенз. приладів",
+28:"Порушення ПБ при експл. побутових газ. приладів",
+
+29:"Необережність під час вогневих робіт",
+30:"Необережність під час використання піротехнічних засобів",
+31:"Потрапляння джерела запалювання на горючий матеріал",
+32:"Необережність під час куріння, свічка, запальничка",
+33:"Інша причина необережного поводження з вогнем",
+
+34:"Пустощі дітей з вогнем",
+35:"Розряд блискавки",
+
+36:"Недолік конструкції транспортного засобу",
+37:"Несправність рухомих вузлів транспортного засобу",
+38:"Розгерметизація паливної (газової) системи",
+39:"Несправність електричної системи транспортного засобу",
+40:"Несправність гальмівної системи",
+41:"Перегрів двигуна транспортного засобу",
+
+42:"Невстановлена причина",
+43:"Інші причини"
+}
+
+loaded_df = None
+loaded_file_path = None
+update_scheduled = False
+
+
+
+# =========================================================
+# ВИБІР КОДІВ ОБ'ЄКТІВ (КОРИСТУВАЧ ОБИРАЄ)
+# =========================================================
+
+selected_object_codes = list(object_code_dict.keys())
+
+def open_object_filter_window():
+
+    def apply_filter():
+        global selected_object_codes
+        selected = []
+        for code, var in check_vars.items():
+            if var.get() == 1:
+                selected.append(code)
+
+        if not selected:
+            messagebox.showwarning("Увага", "Оберіть хоча б один код.")
+            return
+
+        selected_object_codes = selected
+        filter_window.destroy()
+
+    def select_all():
+        for var in check_vars.values():
+            var.set(1)
+
+    def deselect_all():
+        for var in check_vars.values():
+            var.set(0)
+
+    filter_window = tk.Toplevel(root)
+    filter_window.title("Вибір кодів об'єктів пожежі")
+    filter_window.geometry("500x650")
+
+    tk.Label(
+        filter_window,
+        text="Оберіть коди об'єктів пожежі:",
+        font=("Arial", 12, "bold")
+    ).pack(pady=10)
+
+    # Кнопки масового вибору
+    button_frame = tk.Frame(filter_window)
+    button_frame.pack(pady=5)
+
+    tk.Button(
+        button_frame,
+        text="Обрати всі",
+        command=select_all,
+        width=15,
+        bg="#006400",
+        fg="white"
+    ).pack(side="left", padx=5)
+
+    tk.Button(
+        button_frame,
+        text="Зняти всі",
+        command=deselect_all,
+        width=15,
+        bg="#8B0000",
+        fg="white"
+    ).pack(side="left", padx=5)
+
+    canvas = tk.Canvas(filter_window)
+    scrollbar = tk.Scrollbar(filter_window, orient="vertical", command=canvas.yview)
+    scroll_frame = tk.Frame(canvas)
+
+    scroll_frame.bind(
+        "<Configure>",
+        lambda e: canvas.configure(scrollregion=canvas.bbox("all"))
+    )
+
+    canvas.create_window((0, 0), window=scroll_frame, anchor="nw")
+    canvas.configure(yscrollcommand=scrollbar.set)
+
+    canvas.pack(side="left", fill="both", expand=True)
+    scrollbar.pack(side="right", fill="y")
+
+    check_vars = {}
+
+    for code, name in object_code_dict.items():
+        var = tk.IntVar(value=1 if code in selected_object_codes else 0)
+        check_vars[code] = var
+
+        tk.Checkbutton(
+            scroll_frame,
+            text=f"{code} — {name}",
+            variable=var,
+            anchor="w"
+        ).pack(fill="x", padx=10)
+
+    tk.Button(
+        filter_window,
+        text="ЗАСТОСУВАТИ",
+        command=apply_filter,
+        bg="#2E8B57",
+        fg="white",
+        height=2
+    ).pack(pady=10)
+
+
+
+def format_area(area_ha):
+    if area_ha < 1:
+        return f"{round(area_ha * 10000,2)} кв.м"
+    return f"{round(area_ha,2)} га"
+# =========================================================
+# НОРМАЛІЗАЦІЯ ПРИЧИН
+# =========================================================
+def normalize_reasons(df):
+    if "НАЗВА_ПРИЧ" not in df.columns:
+        return df
+
+    df["НАЗВА_ПРИЧ"] = df["НАЗВА_ПРИЧ"].astype(str).str.strip()
+    unique_reasons = df["НАЗВА_ПРИЧ"].dropna().unique().tolist()
+    normalized_map = {}
+
+    for reason in unique_reasons:
+        reason_clean = reason.lower().strip()
+        reason_clean = re.sub(r"[^\w\s]", "", reason_clean)   # прибираємо символи
+        reason_clean = re.sub(r"\s+", " ", reason_clean)      # зайві пробіли
+        matched = False
+        for existing in normalized_map.keys():
+            similarity = SequenceMatcher(None, reason_clean, existing.lower()).ratio()
+            if similarity >= 0.85:
+                normalized_map[reason] = normalized_map[existing]
+                matched = True
+                break
+        if not matched:
+            normalized_map[reason] = reason
+
+    df["НАЗВА_ПРИЧ_НОРМ"] = df["НАЗВА_ПРИЧ"].map(normalized_map)
+    df = df.copy()  # дефрагментація
+    return df
+
+
+# =========================================================
+# НОРМАЛІЗАЦІЯ МІСЦЯ ВИНИКНЕННЯ
+# =========================================================
+def normalize_places(df):
+    if "НАЗВА_МІСЦ" not in df.columns:
+        return df
+
+    df["НАЗВА_МІСЦ"] = df["НАЗВА_МІСЦ"].astype(str).str.strip()
+    unique_places = df["НАЗВА_МІСЦ"].dropna().unique().tolist()
+    normalized_map = {}
+
+    for place in unique_places:
+        place_clean = place.lower().strip()
+        matched = False
+        for existing in normalized_map.keys():
+            similarity = SequenceMatcher(None, place_clean, existing.lower()).ratio()
+            if similarity >= 0.90:
+                normalized_map[place] = normalized_map[existing]
+                matched = True
+                break
+        if not matched:
+            normalized_map[place] = place
+
+    df["НАЗВА_МІСЦ_НОРМ"] = df["НАЗВА_МІСЦ"].map(normalized_map)
+    df = df.copy()  # дефрагментація
+    return df
+
+
+# =========================================================
+# АНАЛІЗ ПЛОЩ ЗНИЩЕНО / ПОШКОДЖЕНО
+# =========================================================
+def analyze_area_destroyed_damaged(text_series):
+    categories = {
+        "Суха трава": ["суха трава", "трав", "рослин", "трав'ян"],
+        "Сміття": ["сміття", "сміттє", "відход"],
+        "Ліс": ["ліс", "лісов", "дерев"],
+        "Лісова підстилка": ["підстілк"],
+        "Очерет": ["очерет"],
+        "Болотна місцевість": ["болот", "болото", "заболоч"],
+        "Чагарник": ["чагарник", "кущ"],
+        "Торф": ["торф"],
+
+        # 🔥 АГРО
+        "Стерня": ["стерня", "стерн"],
+        "Пшениця": ["пшениц"],
+        "Хліб": ["хліб"],
+        "Ячмінь": ["ячмін"],
+        "Соняшник": ["соняшн"],
+        "Зернобобові культури": ["зернобоб", "бобов"],
+        "Озимий горох": ["озимий горох", "горох"]
+    }
+
+    auto_other_groups = {
+        "Пустир": ["пустир"],
+        "Узбіччя": ["узбіч","обочин"],
+        "Насадження": ["насаджен"],
+        "Ландшафтна зона": ["балк","яр","схил"],
+        "Земельна ділянка": ["ділянк"]
+    }
+
+    result = {}
+
+    for cat in categories:
+        result[cat] = {"Знищено":0.0,"Пошкоджено":0.0}
+
+    result["Інше"] = {
+        "Знищено":0.0,
+        "Пошкоджено":0.0,
+        "АвтоГрупи":{}
+    }
+
+    for text in text_series.dropna():
+
+        text_lower = str(text).lower()
+
+        status = None
+        if "знищ" in text_lower:
+            status = "Знищено"
+        elif "пошкодж" in text_lower:
+            status = "Пошкоджено"
+        else:
+            continue
+
+        matches = re.findall(r'(\d+[.,]?\d*)\s*(га|кв\.?м|м2)', text_lower)
+
+        for value, unit in matches:
+
+            value = float(value.replace(",", "."))
+            area_ha = value if unit == "га" else value / 10000
+
+            found = False
+
+            for category, keywords in categories.items():
+                if any(word in text_lower for word in keywords):
+                    result[category][status] += area_ha
+                    found = True
+                    break
+
+            if not found:
+                result["Інше"][status] += area_ha
+                auto_found = False
+
+                for group_name, keywords in auto_other_groups.items():
+                    if any(word in text_lower for word in keywords):
+
+                        if group_name not in result["Інше"]["АвтоГрупи"]:
+                            result["Інше"]["АвтоГрупи"][group_name] = {
+                                "Знищено":0.0,
+                                "Пошкоджено":0.0
+                            }
+
+                        result["Інше"]["АвтоГрупи"][group_name][status] += area_ha
+                        auto_found = True
+                        break
+
+                if not auto_found:
+                    if "Невизначено" not in result["Інше"]["АвтоГрупи"]:
+                        result["Інше"]["АвтоГрупи"]["Невизначено"] = {
+                            "Знищено":0.0,
+                            "Пошкоджено":0.0
+                        }
+
+                    result["Інше"]["АвтоГрупи"]["Невизначено"][status] += area_ha
+
+    return result
+
+
+# =========================================================
+# ДЕТАЛІЗАЦІЯ ПОЖЕЖ
+# =========================================================
+def add_fire_details(block_df):
+    block = ""
+    counter = 1
+
+    for _, row in block_df.iterrows():
+        block += f"[{counter}]\n"
+        block += "-"*110 + "\n"
+
+        fields = {
+            "№_КАРТКИ": "Номер картки",
+            "ДАТА_ПОЖ": "Дата",
+            "АДРЕСА": "Адреса",
+            "КОД_ОБ": "Код об'єкта",
+            "НАЗВА_ОБ": "Назва об'єкта",
+            "НАЗВА_МІСЦ": "Місце",
+            "НАЗВА_ПРИЧ": "Причина",
+            "ЗАГ_ВНАСЛ": "Загинуло",
+            "ТРАВМ_ПОЖ": "Травмовано",
+            "ПРЯМ_ЗБИТ": "Прямий збиток",
+            "ПОБ_ЗБИТ": "Побічний збиток",
+            "ЗН_ТЕКСТ": "Детально знищено"
+        }
+
+        for col, label in fields.items():
+            value = row.get(col)
+            if pd.notna(value) and str(value).strip() and value != 0:
+                block += f"  • {label}: {value}\n"
+
+        block += "\n"
+        counter += 1
+
+    return block
+
+def open_district_filter_window():
+
+    def apply_filter():
+        global selected_district_codes
+        selected = []
+
+        for code, var in check_vars.items():
+            if var.get() == 1:
+                selected.append(code)
+
+        if not selected:
+            messagebox.showwarning("Увага", "Оберіть хоча б один район.")
+            return
+
+        selected_district_codes = selected
+        filter_window.destroy()
+
+    def select_all():
+        for var in check_vars.values():
+            var.set(1)
+
+    def deselect_all():
+        for var in check_vars.values():
+            var.set(0)
+
+    filter_window = tk.Toplevel(root)
+    filter_window.title("Вибір районів")
+    filter_window.geometry("400x500")
+
+    tk.Label(
+        filter_window,
+        text="Оберіть райони для звіту:",
+        font=("Arial", 12, "bold")
+    ).pack(pady=10)
+
+    button_frame = tk.Frame(filter_window)
+    button_frame.pack(pady=5)
+
+    tk.Button(button_frame, text="Обрати всі",
+              command=select_all,
+              bg="#006400", fg="white",
+              width=15).pack(side="left", padx=5)
+
+    tk.Button(button_frame, text="Зняти всі",
+              command=deselect_all,
+              bg="#8B0000", fg="white",
+              width=15).pack(side="left", padx=5)
+
+    check_vars = {}
+
+    for code, name in district_dict.items():
+        var = tk.IntVar(value=1 if code in selected_district_codes else 0)
+        check_vars[code] = var
+
+        tk.Checkbutton(
+            filter_window,
+            text=name,
+            variable=var,
+            anchor="w",
+            bg="#ADD8E6"
+            ).pack(fill="x", padx=20)
+
+    tk.Button(
+        filter_window,
+        text="ЗАСТОСУВАТИ",
+        command=apply_filter,
+        bg="#2E8B57",
+        fg="white",
+        height=2
+    ).pack(pady=15)
+
+def load_excel_file():
+    global loaded_df, loaded_file_path
+
+    file_path = filedialog.askopenfilename(
+        filetypes=[("Excel files", "*.xlsx")]
+    )
+
+    if not file_path:
+        return
+
+    status_label.config(text="Завантаження файлу...", fg="orange")
+
+    progress_bar.pack(pady=(0, 5))  # ← показуємо
+    progress_bar.start(10)
+
+    root.update()
+
+    # Реальне завантаження
+    df = pd.read_excel(file_path)
+    df = df.copy()
+
+    df.columns = df.columns.str.strip()
+    df.columns = df.columns.str.replace(" ", "", regex=False)
+
+    if "КОД_ОБ" in df.columns:
+        df["КОД_ОБ"] = pd.to_numeric(df["КОД_ОБ"], errors="coerce")
+
+    if "КОД_РАЙОНУ" in df.columns:
+        df["КОД_РАЙОНУ"] = pd.to_numeric(df["КОД_РАЙОНУ"], errors="coerce")
+
+    df = normalize_reasons(df)
+    df = normalize_places(df)
+
+    loaded_df = df
+    progress_bar.stop()
+    progress_bar.pack_forget()  # ← ховаємо
+    loaded_file_path = file_path
+
+    file_name = file_path.split("/")[-1].split("\\")[-1]
+    status_label.config(text=f"Файл: {file_name}", fg="green")
+
+    root.update()
+
+    run_report()
+
+
+
+# =========================================================
+# ФОРМУВАННЯ ЗВІТУ
+# =========================================================
+def schedule_update(*args):
+    global update_scheduled
+
+    if not update_scheduled:
+        update_scheduled = True
+        update_label.config(text="Оновлення звіту...")
+        root.update_idletasks()
+        root.after(200, delayed_run_report)
+
+
+
+
+def delayed_run_report():
+    global update_scheduled
+    update_scheduled = False
+    run_report()
+    update_label.config(text="")
+
+def run_report():
+    global loaded_df
+
+    if loaded_df is None:
+        return
+
+    progress_label.config(text="Обробка...")
+    root.update_idletasks()
+
+    try:
+        df = loaded_df
+
+        # Оновлюємо вибрані об'єкти
+        current_selected_object_codes = [
+            code for code, var in object_vars.items() if var.get() == 1
+        ]
+
+        if not current_selected_object_codes:
+            messagebox.showwarning("Увага", "Оберіть хоча б один об'єкт.")
+            return
+
+        # Оновлюємо вибрані райони
+        selected_district_codes = [
+            code for code, var in district_vars.items() if var.get() == 1
+        ]
+
+        if not selected_district_codes:
+            messagebox.showwarning("Увага", "Оберіть хоча б один район.")
+            return
+
+        # ==============================
+        # ФІЛЬТРАЦІЯ
+        # ==============================
+        # Фільтр по місяцях
+        selected_months = [
+            m for m, var in month_vars.items() if var.get() == 1
+        ]
+
+        if not selected_months:
+            messagebox.showwarning("Увага", "Оберіть хоча б один місяць.")
+            return
+
+        # Створюємо колонку МІСЯЦЬ
+        df["МІСЯЦЬ"] = pd.to_datetime(df["ДАТА_ПОЖ"], errors="coerce").dt.month
+
+        eco_df = df[
+            (df["КОД_ОБ"].isin(current_selected_object_codes)) &
+            (df["КОД_РАЙОНУ"].isin(selected_district_codes)) &
+            (df["МІСЯЦЬ"].isin(selected_months))
+            ].copy()
+
+        # ==============================
+        # ФІЛЬТР ПО ЗАГИБЛИХ / ТРАВМОВАНИХ
+        # ==============================
+
+        if victim_filter_var.get() == "dead":
+            eco_df = eco_df[eco_df["ЗАГ_ВНАСЛ"] > 0]
+
+        elif victim_filter_var.get() == "injured":
+            eco_df = eco_df[eco_df["ТРАВМ_ПОЖ"] > 0]
+
+        elif victim_filter_var.get() == "both":
+            eco_df = eco_df[
+                (eco_df["ЗАГ_ВНАСЛ"] > 0) |
+                (eco_df["ТРАВМ_ПОЖ"] > 0)
+                ]
+
+
+        progress_label.config(text="Формування звіту...")
+        root.update_idletasks()
+
+        if eco_df.empty:
+            messagebox.showwarning(
+                "Результат",
+                "За вибраними об'єктами та районами дані відсутні."
+            )
+            return
+
+        eco_df["РАЙОН"] = eco_df["КОД_РАЙОНУ"].map(district_dict)
+
+        # Далі залишається весь твій код формування звіту
+
+
+        # =====================================================
+        # ОСНОВНІ ПОКАЗНИКИ
+        # =====================================================
+        total_fires = len(eco_df)
+        total_dead = eco_df["ЗАГ_ВНАСЛ"].sum()
+        total_injured = eco_df["ТРАВМ_ПОЖ"].sum()
+
+        total_direct_damage = eco_df["ПРЯМ_ЗБИТ"].sum()
+        total_indirect_damage = eco_df["ПОБ_ЗБИТ"].sum()
+        total_damage = total_direct_damage + total_indirect_damage
+
+        fires_by_district = eco_df.groupby("РАЙОН").size().reset_index(name="Кількість")
+        damage_by_district = eco_df.groupby("РАЙОН")[["ПРЯМ_ЗБИТ","ПОБ_ЗБИТ"]].sum().reset_index()
+        victims_by_district = eco_df.groupby("РАЙОН")[["ЗАГ_ВНАСЛ","ТРАВМ_ПОЖ"]].sum().reset_index()
+        fires_by_reason = (
+            eco_df
+            .groupby("НАЗВА_ПРИЧ_НОРМ")
+            .agg(
+                КОДИ=("КОД_ПРИЧ",
+                      lambda x: ", ".join(
+                          sorted({str(int(i)) for i in x if pd.notna(i)})
+                      )
+                      ),
+                Кількість=("НАЗВА_ПРИЧ_НОРМ", "count")
+            )
+            .reset_index()
+        )
+
+        # =====================================================
+        # КІЛЬКІСТЬ ПОЖЕЖ ЗА КОДОМ ПРИЧИНИ (З РОЗШИФРОВКОЮ)
+        # =====================================================
+        reason_code_table = (
+            eco_df.groupby("КОД_ПРИЧ")
+            .size()
+            .reset_index(name="Кількість")
+            .sort_values(by="Кількість", ascending=False)
+        )
+
+        reason_code_table["РОЗШИФРОВКА"] = reason_code_table["КОД_ПРИЧ"].map(reason_code_dict)
+
+        # =====================================================
+        # РОЗПОДІЛ ПО МІСЦЮ ВИНИКНЕННЯ (КОД)
+        # =====================================================
+        eco_df["МІСЦЕ_РОЗШ"] = eco_df["КОД_МІСЦ"].map(place_code_dict)
+
+        place_code_pivot = eco_df.groupby(
+            ["РАЙОН", "МІСЦЕ_РОЗШ"]
+        ).size().unstack(fill_value=0)
+
+        place_code_pivot["ВСЬОГО"] = place_code_pivot.sum(axis=1)
+
+        # =====================================================
+        # КІЛЬКІСТЬ ПОЖЕЖ ЗА КОДОМ НАЗВИ МІСЦЯ ВИНИКНЕННЯ (ТАБЛИЦЯ)
+        # =====================================================
+        place_code_total = (
+            eco_df.groupby(["КОД_МІСЦ","МІСЦЕ_РОЗШ"])
+            .size()
+            .reset_index(name="Кількість")
+            .sort_values(by="Кількість", ascending=False)
+        )
+
+        # =====================================================
+        # РОЗПОДІЛ ПО ОБ'ЄКТАХ
+        # =====================================================
+        eco_df["ОБЄКТ_РОЗШ"] = eco_df["КОД_ОБ"].map(object_code_dict)
+
+        object_pivot = eco_df.groupby(
+            ["РАЙОН", "ОБЄКТ_РОЗШ"]
+        ).size().unstack(fill_value=0)
+
+        object_pivot["ВСЬОГО"] = object_pivot.sum(axis=1)
+
+        object_total = eco_df.groupby("ОБЄКТ_РОЗШ").size().reset_index(name="Кількість")
+        object_total = object_total.sort_values(by="Кількість", ascending=False)
+
+        # =====================================================
+        # ПЛОЩІ
+        # =====================================================
+        destroyed_damaged_area = analyze_area_destroyed_damaged(eco_df["ЗН_ТЕКСТ"])
+        total_destroyed = sum(v["Знищено"] for v in destroyed_damaged_area.values())
+        total_damaged = sum(v["Пошкоджено"] for v in destroyed_damaged_area.values())
+
+        now = datetime.now().strftime("%d.%m.%Y %H:%M")
+
+        result = ""
+        result += "="*110 + "\n"
+        result += "АНАЛІТИЧНА СИСТЕМА 4.0 – ПОЖЕЖІ В ЕКОСИСТЕМАХ ОДЕСИ\n"
+        result += f"Сформовано: {now}\n"
+        result += "="*110 + "\n\n"
+
+        result += f"Всього пожеж: {total_fires}\n"
+        result += f"Загиблих: {total_dead}\n"
+        result += f"Травмованих: {total_injured}\n"
+        result += f"Прямі збитки: {round(total_direct_damage, 1)} тис. грн\n"
+        result += f"Побічні збитки: {round(total_indirect_damage, 1)} тис. грн\n"
+        result += f"Загальні збитки: {round(total_damage, 1)} тис. грн\n\n"
+
+        result += "ПОЖЕЖІ ПО РАЙОНАХ\n"
+        result += fires_by_district.to_string(index=False) + "\n\n"
+
+        result += "ЗБИТКИ ПО РАЙОНАХ\n"
+        result += damage_by_district.to_string(index=False) + "\n\n"
+
+        result += "ПОСТРАЖДАЛІ ПО РАЙОНАХ\n"
+        result += victims_by_district.to_string(index=False) + "\n\n"
+
+        # =====================================================
+        # КІЛЬКІСТЬ ПОЖЕЖ ПО МІСЯЦЯХ (РЯДКИ — РАЙОНИ, СТОВПЧИКИ — МІСЯЦІ)
+        # =====================================================
+
+        result += "=" * 110 + "\n"
+        result += "КІЛЬКІСТЬ ПОЖЕЖ ПО МІСЯЦЯХ\n"
+        result += "-" * 110 + "\n"
+
+        # Pivot таблиця
+        month_pivot = eco_df.groupby(
+            ["РАЙОН", "МІСЯЦЬ"]
+        ).size().unstack(fill_value=0)
+
+        # Сортуємо місяці по порядку
+        month_pivot = month_pivot.reindex(sorted(month_pivot.columns), axis=1)
+
+        # Додаємо колонку ВСЬОГО
+        month_pivot["ВСЬОГО"] = month_pivot.sum(axis=1)
+
+        result += month_pivot.to_string() + "\n\n"
+
+        # Сортуємо від найбільшого до найменшого
+        fires_by_reason_sorted = fires_by_reason.sort_values(
+            by="Кількість",
+            ascending=False
+        )
+
+        fires_by_reason_sorted["Кількість"] = (
+            fires_by_reason_sorted["Кількість"]
+            .fillna(0)
+            .astype(int)
+        )
+
+        result += "=" * 110 + "\n"
+        result += "РОЗПОДІЛ ПО ПРИЧИНАХ\n"
+        result += "-" * 110 + "\n"
+
+        # ---- ФІКСОВАНА ШИРИНА КОЛОНОК ----
+        max_code_width = 12
+        max_reason_width = 70  # обмеження довжини причини
+        max_count_width = 12
+
+        result += (
+            f"{'КОДИ':<{max_code_width}}"
+            f"{'ПРИЧИНА':<{max_reason_width}}"
+            f"{'КІЛЬКІСТЬ':>{max_count_width}}\n"
+        )
+
+        result += "-" * (max_code_width + max_reason_width + max_count_width) + "\n"
+
+        for _, row in fires_by_reason_sorted.iterrows():
+
+            codes = str(row["КОДИ"])
+            reason = str(row["НАЗВА_ПРИЧ_НОРМ"])
+            count = str(int(row["Кількість"]))
+
+            # Якщо причина занадто довга — обрізаємо
+            if len(reason) > max_reason_width:
+                reason = reason[:max_reason_width - 3] + "..."
+
+            result += (
+                f"{codes:<{max_code_width}}"
+                f"{reason:<{max_reason_width}}"
+                f"{count:>{max_count_width}}\n"
+            )
+
+        result += "\n"
+
+        result += "\n"
+
+        result += "=" * 110 + "\n"
+        result += "КІЛЬКІСТЬ ПОЖЕЖ ЗА КОДОМ ПРИЧИНИ (З РОЗШИФРОВКОЮ)\n"
+        result += "-" * 110 + "\n"
+
+        header = f"{'КОД_ПРИЧ':<12}{'РОЗШИФРОВКА':<60}{'КІЛЬКІСТЬ':>15}\n"
+        result += header
+        result += "-" * 110 + "\n"
+
+        for _, row in reason_code_table.iterrows():
+            code = int(row["КОД_ПРИЧ"])
+            name = row["РОЗШИФРОВКА"] if pd.notna(row["РОЗШИФРОВКА"]) else "Невідомо"
+            count = int(row["Кількість"])
+            result += f"{code:<12}{name:<60}{count:>15}\n"
+
+        result += "\n"
+
+        result += "=" * 110 + "\n"
+        result += "РОЗПОДІЛ ПОЖЕЖ ЗА МІСЦЕМ ВИНИКНЕННЯ (РОЗШИФРОВАНО ПО КОДУ)\n"
+        result += "-" * 110 + "\n"
+
+        # 🔥 АВТОМАТИЧНЕ РОЗБИТТЯ ПО ШИРИНІ ВІКНА
+
+        root.update_idletasks()
+
+        # приблизна ширина символа Courier New 11 ≈ 7 px
+        char_width = 7
+        available_width_px = text_area.winfo_width()
+        max_chars = max(60, available_width_px // char_width)
+
+        all_columns = list(place_code_pivot.columns)
+
+        blocks = []
+        current_block = []
+        current_width = 20  # запас під індекс (РАЙОН)
+
+        for col in all_columns:
+            col_name = str(col)
+            col_width = max(len(col_name), 12) + 4  # ширина колонки
+
+            if current_width + col_width > max_chars:
+                if current_block:
+                    blocks.append(current_block)
+                current_block = [col]
+                current_width = 20 + col_width
+            else:
+                current_block.append(col)
+                current_width += col_width
+
+        if current_block:
+            blocks.append(current_block)
+
+        # Вивід частинами
+        for i, cols in enumerate(blocks, 1):
+            result += f"\n--- ЧАСТИНА {i} ---\n"
+            block_df = place_code_pivot[cols]
+            result += block_df.to_string() + "\n"
+
+
+        # =====================================================
+        # ТАБЛИЦЯ КІЛЬКОСТІ ПОЖЕЖ ЗА КОДОМ МІСЦЯ
+        # =====================================================
+        result += "="*110 + "\n"
+        result += "КІЛЬКІСТЬ ПОЖЕЖ ЗА КОДОМ НАЗВИ МІСЦЯ ВИНИКНЕННЯ (ТАБЛИЦЯ)\n"
+        result += "-"*110 + "\n"
+
+        header = f"{'КОД_МІСЦ':<10}{'НАЗВА МІСЦЯ':<45}{'КІЛЬКІСТЬ':>15}\n"
+        result += header
+        result += "-"*110 + "\n"
+
+        for _, row in place_code_total.iterrows():
+            result += f"{int(row['КОД_МІСЦ']):<10}{row['МІСЦЕ_РОЗШ']:<45}{int(row['Кількість']):>15}\n"
+
+        result += "\n"
+
+        result += "="*110 + "\n"
+        result += "РОЗПОДІЛ ПОЖЕЖ ЗА ОБ'ЄКТОМ (РОЗШИФРОВАНО ПО КОДУ)\n"
+        result += "-"*110 + "\n"
+        result += object_pivot.to_string() + "\n\n"
+
+        result += "="*110 + "\n"
+        result += "ЗАГАЛЬНА КІЛЬКІСТЬ ПО ОБ'ЄКТАХ\n"
+        result += "-"*110 + "\n"
+        result += object_total.to_string(index=False) + "\n\n"
+
+        # =====================================================
+        # КІЛЬКІСТЬ ПОЖЕЖ ОЧЕРЕТУ ТА СТЕРНІ ПО РАЙОНАХ
+        # =====================================================
+
+        result += "=" * 110 + "\n"
+        result += "КІЛЬКІСТЬ ПОЖЕЖ ОЧЕРЕТУ ТА СТЕРНІ ПО РАЙОНАХ\n"
+        result += "-" * 110 + "\n"
+
+        # Очерет
+        reed_df = eco_df[
+            eco_df["НАЗВА_МІСЦ"].astype(str).str.lower().str.contains("очерет", na=False)
+        ]
+
+        # Стерня
+        stubble_df = eco_df[
+            eco_df["НАЗВА_МІСЦ"].astype(str).str.lower().str.contains("стерня|стерн", na=False)
+        ]
+
+        total_reed = len(reed_df)
+        total_stubble = len(stubble_df)
+
+        result += f"Всього очерет: {total_reed}\n"
+        result += f"Всього стерня: {total_stubble}\n\n"
+
+        reed_table = (
+            reed_df.groupby("РАЙОН")
+            .size()
+            .reset_index(name="Очерет")
+        )
+
+        stubble_table = (
+            stubble_df.groupby("РАЙОН")
+            .size()
+            .reset_index(name="Стерня")
+        )
+
+        # Об'єднуємо
+        reed_stubble_table = pd.merge(
+            reed_table,
+            stubble_table,
+            on="РАЙОН",
+            how="outer"
+        ).fillna(0)
+
+        if not reed_stubble_table.empty:
+
+            reed_stubble_table["ВСЬОГО"] = (
+                    reed_stubble_table["Очерет"] +
+                    reed_stubble_table["Стерня"]
+            )
+
+            reed_stubble_table = reed_stubble_table.sort_values(
+                by="ВСЬОГО",
+                ascending=False
+            )
+
+            result += reed_stubble_table.to_string(index=False) + "\n\n"
+
+        else:
+            result += "Дані відсутні\n\n"
+
+        # =====================================================
+        # ПЛОЩІ ЗА ДАНИМИ ЗН_ТЕКСТ
+        # =====================================================
+        result += "=" * 110 + "\n"
+        result += "ПЛОЩІ ЗА ДАНИМИ ЗН_ТЕКСТ\n"
+        result += "-" * 110 + "\n"
+
+        result += f"Загальна площа знищено: {format_area(total_destroyed)}\n"
+        result += f"Загальна площа пошкоджено: {format_area(total_damaged)}\n\n"
+
+        for category, values in destroyed_damaged_area.items():
+
+            if category == "Інше":
+                continue
+
+            if values["Знищено"] == 0 and values["Пошкоджено"] == 0:
+                continue
+
+            result += f"{category}:\n"
+            result += f"   Знищено: {format_area(values['Знищено'])}\n"
+            result += f"   Пошкоджено: {format_area(values['Пошкоджено'])}\n\n"
+
+        # ----- Інше -----
+        other = destroyed_damaged_area["Інше"]
+
+        if other["Знищено"] > 0 or other["Пошкоджено"] > 0:
+
+            result += "Інше:\n"
+            result += f"   Знищено: {format_area(other['Знищено'])}\n"
+            result += f"   Пошкоджено: {format_area(other['Пошкоджено'])}\n\n"
+
+            if other["АвтоГрупи"]:
+                result += "   Автоматичне групування:\n"
+
+                for group_name, values in other["АвтоГрупи"].items():
+
+                    if values["Знищено"] == 0 and values["Пошкоджено"] == 0:
+                        continue
+
+                    result += f"      {group_name}:\n"
+                    result += f"         Знищено: {format_area(values['Знищено'])}\n"
+                    result += f"         Пошкоджено: {format_area(values['Пошкоджено'])}\n"
+
+                result += "\n"
+
+            # =====================================================
+            # ЗНИЩЕНО / ПОШКОДЖЕНО (ЗА СТОВПЧИКАМИ)
+            # =====================================================
+            result += "=" * 110 + "\n"
+            result += "ЗНИЩЕНО / ПОШКОДЖЕНО (ЗА СТОВПЧИКАМИ)\n"
+            result += "-" * 110 + "\n"
+
+            result += f"Знищено будівель: {eco_df['ЗН_БУД'].sum()}\n"
+            result += f"Пошкоджено будівель: {eco_df['ПОШК_БУД'].sum()}\n"
+            result += f"Знищено техніки: {eco_df['ЗН_ТЕХН'].sum()}\n"
+            result += f"Пошкоджено техніки: {eco_df['ПОШК_ТЕХН'].sum()}\n"
+            result += f"Загинуло тварин: {eco_df['ЗАГ_ТВАР'].sum()}\n"
+            result += f"Загинуло птиці: {eco_df['ЗАГ_ПТИЦ'].sum()}\n"
+            result += f"Знищено зернових (т): {eco_df['ЗН_ЗЕРН'].sum()}\n"
+            result += f"Знищено кормів (т): {eco_df['ЗН_КОРМ'].sum()}\n"
+            result += f"Знищено торфовищ (га): {eco_df['ЗН_ТОРФ'].sum()}\n"
+            result += f"Пошкоджено торфовищ (га): {eco_df['ПОШК_ТОРФ'].sum()}\n\n"
+
+            # =====================================================
+            # ВРЯТОВАНО ПІД ЧАС ПОЖЕЖ
+            # =====================================================
+            result += "=" * 110 + "\n"
+            result += "ВРЯТОВАНО ПІД ЧАС ПОЖЕЖ\n"
+            result += "-" * 110 + "\n"
+
+            result += f"Врятовано людей: {eco_df['ВР_ЛЮД'].sum()}\n"
+            result += f"Врятовано дітей: {eco_df['ВР_ДІТ'].sum()}\n"
+            result += f"Врятовано тварин: {eco_df['ВР_ТВАР'].sum()}\n"
+            result += f"Врятовано птиці: {eco_df['ВР_ПТИЦ'].sum()}\n"
+            result += f"Врятовано будівель: {eco_df['ВР_БУД'].sum()}\n"
+            result += f"Врятовано техніки: {eco_df['ВР_ТЕХН'].sum()}\n"
+            result += f"Врятовано матеріальних цінностей (тис. грн): {eco_df['ВР_МАТЦІН'].sum()}\n\n"
+            # =====================================================
+            # ДЕТАЛЬНА ІНФОРМАЦІЯ ПРО ПОЖЕЖІ 1601–1605 (ОКРЕМО)
+            # =====================================================
+
+            for code in [1601, 1602, 1603, 1604, 1605]:
+
+                block_df = eco_df[eco_df["КОД_ОБ"] == code]
+
+                if not block_df.empty:
+                    result += "=" * 110 + "\n"
+                    result += f"ДЕТАЛЬНА ІНФОРМАЦІЯ ПРО ПОЖЕЖІ {code} — {object_code_dict.get(code, '')}\n"
+                    result += "=" * 110 + "\n\n"
+
+                    result += add_fire_details(block_df)
+
+        # =====================================================
+        # ДЕТАЛЬНА ІНФОРМАЦІЯ ПРО ПОЖЕЖІ 1707
+        # =====================================================
+        eco_1707 = eco_df[eco_df["КОД_ОБ"] == 1707]
+        if not eco_1707.empty:
+            result += "="*110 + "\n"
+            result += "ДЕТАЛЬНА ІНФОРМАЦІЯ ПРО ПОЖЕЖІ ПОЛІГОН ТПВ 1707\n"
+            result += "="*110 + "\n\n"
+            result += add_fire_details(eco_1707)
+
+        # =====================================================
+        # ПОЖЕЖІ ВНАСЛІДОК ВОЄННИХ ДІЙ
+        # =====================================================
+        war_keywords = ["вій","бой","обстр","ракет","бпла","шахед","артил","дрон"]
+
+        war_fires = eco_df[
+            eco_df["НАЗВА_ПРИЧ"].astype(str).str.lower().apply(
+                lambda x: any(k in x for k in war_keywords)
+            )
+        ]
+
+        if not war_fires.empty:
+            result += "="*110 + "\n"
+            result += "ПОЖЕЖІ ВНАСЛІДОК ВОЄННИХ ДІЙ\n"
+            result += "="*110 + "\n\n"
+            result += add_fire_details(war_fires)
+
+        # =====================================================
+        # ДЕТАЛЬНА ІНФОРМАЦІЯ ПРО ПОЖЕЖІ ІЗ ЗАГИБЛИМИ АБО ТРАВМОВАНИМИ
+        # =====================================================
+        victim_fires = eco_df[(eco_df["ЗАГ_ВНАСЛ"] > 0) | (eco_df["ТРАВМ_ПОЖ"] > 0)]
+
+        if not victim_fires.empty:
+            result += "="*110 + "\n"
+            result += "ДЕТАЛЬНА ІНФОРМАЦІЯ ПРО ПОЖЕЖІ ІЗ ЗАГИБЛИМИ АБО ТРАВМОВАНИМИ\n"
+            result += "="*110 + "\n\n"
+            result += add_fire_details(victim_fires)
+
+        # Вивід у GUI
+        progress_label.config(text="Готово ✓")
+        root.update_idletasks()
+
+        text_area.config(state="normal")
+        text_area.delete(1.0, tk.END)
+
+        current_tag = None
+
+        for line in result.split("\n"):
+
+            stripped = line.strip()
+
+            if stripped.startswith("ДЕТАЛЬНА ІНФОРМАЦІЯ ПРО ПОЖЕЖІ 160"):
+                current_tag = "green_header"
+                text_area.insert(tk.END, line + "\n", current_tag)
+                continue
+
+            if stripped.startswith("ДЕТАЛЬНА ІНФОРМАЦІЯ ПРО ПОЖЕЖІ ПОЛІГОН ТПВ 1707"):
+                current_tag = None
+                text_area.insert(tk.END, line + "\n")
+                continue
+
+            if stripped.startswith("ПОЖЕЖІ ВНАСЛІДОК ВОЄННИХ ДІЙ"):
+                current_tag = "red_header"
+                text_area.insert(tk.END, line + "\n", current_tag)
+                continue
+
+            if stripped.startswith("ДЕТАЛЬНА ІНФОРМАЦІЯ ПРО ПОЖЕЖІ ІЗ ЗАГИБЛИМИ"):
+                current_tag = "blue_header"
+                text_area.insert(tk.END, line + "\n", current_tag)
+                continue
+
+            if stripped.startswith("="):
+                if current_tag:
+                    text_area.insert(tk.END, line + "\n", current_tag)
+                else:
+                    text_area.insert(tk.END, line + "\n")
+                continue
+
+            if current_tag:
+                text_area.insert(tk.END, line + "\n", current_tag)
+            else:
+                text_area.insert(tk.END, line + "\n")
+
+
+
+    except Exception as e:
+        messagebox.showerror("Помилка", str(e))
+
+
+# =========================================================
+# WORD ЕКСПОРТ (ПОВНИЙ ЗВІТ — ПРОФЕСІЙНИЙ ФОРМАТ)
+# =========================================================
+def export_to_word():
+
+    if loaded_df is None:
+        messagebox.showwarning("Попередження", "Немає даних для експорту.")
+        return
+
+    report_text = text_area.get("1.0", "end-1c")
+
+    if not report_text.strip():
+        messagebox.showwarning("Попередження", "Звіт порожній.")
+        return
+
+    file_path = filedialog.asksaveasfilename(
+        defaultextension=".docx",
+        filetypes=[("Word Document", "*.docx")]
+    )
+
+    if not file_path:
+        return
+
+    doc = Document()
+
+    # =====================================================
+    # АЛЬБОМНА ОРІЄНТАЦІЯ + МІНІМАЛЬНІ ПОЛЯ
+    # =====================================================
+    section = doc.sections[0]
+    from docx.enum.section import WD_ORIENT
+    section.orientation = WD_ORIENT.LANDSCAPE
+
+    # міняємо місцями ширину та висоту
+    section.page_width, section.page_height = (
+        section.page_height,
+        section.page_width
+    )
+
+    # мінімальні поля
+    from docx.shared import Cm
+    section.top_margin = Cm(1.2)
+    section.bottom_margin = Cm(1.2)
+    section.left_margin = Cm(1.2)
+    section.right_margin = Cm(1.2)
+
+    # =====================================================
+    # СТИЛЬ
+    # =====================================================
+    style = doc.styles['Normal']
+    style.font.name = 'Courier New'
+    style.font.size = Pt(9)
+
+    # =====================================================
+    # ДОДАЄМО ТЕКСТ
+    # =====================================================
+    for line in report_text.split("\n"):
+
+        p = doc.add_paragraph()
+        run = p.add_run(line)
+        run.font.name = 'Courier New'
+        run.font.size = Pt(9)
+
+        stripped = line.strip()
+
+        # Виділення розділів
+        if stripped.startswith("="):
+            run.bold = True
+
+        if stripped.startswith("ДЕТАЛЬНА ІНФОРМАЦІЯ ПРО ПОЖЕЖІ 160"):
+            run.bold = True
+
+        if stripped.startswith("ПОЖЕЖІ ВНАСЛІДОК ВОЄННИХ ДІЙ"):
+            run.bold = True
+
+        if stripped.startswith("ДЕТАЛЬНА ІНФОРМАЦІЯ ПРО ПОЖЕЖІ ІЗ ЗАГИБЛИМИ"):
+            run.bold = True
+
+    doc.save(file_path)
+
+    # -----------------------------------------------------
+    # ПРОПОЗИЦІЯ ВІДКРИТИ ФАЙЛ
+    # -----------------------------------------------------
+    open_now = messagebox.askyesno(
+        "Файл збережено",
+        "Word файл успішно збережено.\n\nВідкрити його зараз?"
+    )
+
+    if open_now:
+        try:
+            os.startfile(file_path)  # працює на Windows
+        except Exception as e:
+            messagebox.showerror("Помилка відкриття", str(e))
+
+# =========================================================
+# ПАРОЛЬ ДОСТУПУ (3 СПРОБИ)
+# =========================================================
+def check_password():
+
+    attempts = {"count": 0}
+
+    password_window = tk.Toplevel(root)
+    password_window.title("Авторизація")
+    password_window.geometry("320x180")
+    password_window.resizable(False, False)
+
+    # Робимо поверх усіх
+    password_window.transient(root)
+    password_window.grab_set()
+    password_window.lift()
+    password_window.attributes("-topmost", True)
+
+    # Центрування відносно root
+    root.update_idletasks()
+    root_x = root.winfo_x()
+    root_y = root.winfo_y()
+    root_width = root.winfo_width()
+    root_height = root.winfo_height()
+
+    win_width = 320
+    win_height = 180
+
+    x = root_x + (root_width // 2) - (win_width // 2)
+    y = root_y + (root_height // 2) - (win_height // 2)
+
+    password_window.geometry(f"{win_width}x{win_height}+{x}+{y}")
+
+    tk.Label(
+        password_window,
+        text="Введіть пароль:",
+        font=("Arial", 12)
+    ).pack(pady=10)
+
+    password_entry = tk.Entry(password_window, show="*", font=("Arial", 12))
+    password_entry.pack(pady=5)
+    password_entry.focus_set()
+
+    info_label = tk.Label(password_window, text="Спроб залишилось: 3", fg="red")
+    info_label.pack(pady=5)
+
+    def verify():
+        if password_entry.get() == "1407":
+            password_window.destroy()
+        else:
+            attempts["count"] += 1
+            remaining = 3 - attempts["count"]
+
+            if remaining > 0:
+                info_label.config(text=f"Спроб залишилось: {remaining}")
+                password_entry.delete(0, tk.END)
+                messagebox.showwarning("Помилка", "Невірний пароль!")
+            else:
+                messagebox.showerror("Доступ заборонено", "Кількість спроб вичерпана.")
+                root.destroy()
+
+    tk.Button(
+        password_window,
+        text="УВІЙТИ",
+        command=verify,
+        bg="#2E8B57",
+        fg="white",
+        width=15
+    ).pack(pady=10)
+
+    password_window.protocol("WM_DELETE_WINDOW", root.destroy)
+
+
+
+
+# =========================================================
+# GUI
+# =========================================================
+root = tk.Tk()
+root.update()
+check_password()
+
+root.title("Аналітична система пожеж 4.0")
+root.geometry("1350x950")
+root.configure(bg="#F0FBFF")
+
+
+# =========================================================
+# ПОЛЕ ВИВОДУ ЗВІТУ (ПЕРЕНЕСЕНО ВГОРУ)
+# =========================================================
+text_area = scrolledtext.ScrolledText(
+    root,
+    wrap=tk.WORD,
+    font=("Courier New", 11),
+    bd=1,                 # товщина рамки
+    relief="solid",       # суцільна рамка
+    highlightthickness=2, # додаткова товщина
+    highlightbackground="black",
+    highlightcolor="black"
+)
+
+text_area.tag_config("green_header", foreground="#008000", font=("Courier New", 12, "bold"))
+text_area.tag_config("red_header", foreground="#CC0000", font=("Courier New", 12, "bold"))
+text_area.tag_config("blue_header", foreground="#00008B", font=("Courier New", 12, "bold"))
+
+# ==========================
+# ДОЗВІЛ КОПІЮВАННЯ ТЕКСТУ
+# ==========================
+
+def copy_text(event=None):
+    try:
+        text = text_area.selection_get()
+        root.clipboard_clear()
+        root.clipboard_append(text)
+    except:
+        pass
+
+# Ctrl + C
+text_area.bind("<Control-c>", copy_text)
+text_area.bind("<Control-C>", copy_text)
+
+# Контекстне меню (права кнопка)
+context_menu = tk.Menu(root, tearoff=0)
+context_menu.add_command(label="Копіювати", command=copy_text)
+
+def show_context_menu(event):
+    context_menu.tk_popup(event.x_root, event.y_root)
+
+text_area.bind("<Button-3>", show_context_menu)
+
+def copy_full_report():
+    try:
+        full_text = text_area.get("1.0", "end-1c")  # без зайвого переносу
+        root.clipboard_clear()
+        root.clipboard_append(full_text)
+        root.update()
+        messagebox.showinfo("Готово", "Звіт скопійовано в буфер обміну.")
+    except Exception as e:
+        messagebox.showerror("Помилка", str(e))
+
+
+
+# =========================================================
+# РАЙОНИ + ОБ'ЄКТИ В ОДНОМУ РЯДКУ
+# =========================================================
+top_filter_frame = tk.Frame(root, bg="#ADD8E6")
+top_filter_frame.pack(fill="x", padx=10, pady=2)
+
+
+district_frame = tk.LabelFrame(
+    top_filter_frame,
+    text="РАЙОНИ",
+    font=("Arial", 12, "bold"),
+    bg="#ADD8E6"
+)
+
+district_frame.pack(side="left", fill="both", expand=True, padx=5)
+
+
+def select_all_districts():
+    for var in district_vars.values():
+        var.set(1)
+
+def deselect_all_districts():
+    for var in district_vars.values():
+        var.set(0)
+
+row = 0
+col = 0
+
+for i, (code, name) in enumerate(district_dict.items()):
+    var = tk.IntVar(value=1)
+    var.trace_add("write", schedule_update)
+    district_vars[code] = var
+
+    tk.Checkbutton(
+        district_frame,
+        text=name,
+        variable=var,
+        anchor="w",
+        bg="#ADD8E6"
+    ).grid(row=row, column=col, sticky="w", padx=2, pady=0)
+
+    col += 1
+    if col == 2:  # 2 в ряд
+        col = 0
+        row += 1
+
+
+
+button_row = row + 1
+
+# розтягуємо колонки
+district_frame.grid_columnconfigure(0, weight=1)
+district_frame.grid_columnconfigure(1, weight=1)
+
+tk.Button(
+    district_frame,
+    text="Обрати всі",
+    command=select_all_districts,
+    width=12
+).grid(row=button_row, column=0, padx=20, pady=(15, 5), sticky="e")
+
+tk.Button(
+    district_frame,
+    text="Зняти всі",
+    command=deselect_all_districts,
+    width=12
+).grid(row=button_row, column=1, padx=20, pady=(15, 5), sticky="w")
+
+
+
+
+# =========================================================
+# МІСЯЦІ
+# =========================================================
+month_frame = tk.LabelFrame(
+    top_filter_frame,
+    text="МІСЯЦІ",
+    font=("Arial", 12, "bold"),
+    bg="#ADD8E6"
+)
+
+month_frame.pack(side="left", fill="both", expand=True, padx=5)
+
+def select_all_months():
+    for var in month_vars.values():
+        var.set(1)
+
+def deselect_all_months():
+    for var in month_vars.values():
+        var.set(0)
+
+# Глобальний перемикач півріччя
+half_year_toggle = {"state": 0}  # 0 = перше півріччя, 1 = друге
+
+def select_half_year():
+
+    # Якщо зараз 0 — вибираємо 1–6
+    if half_year_toggle["state"] == 0:
+        for i in range(1, 13):
+            month_vars[i].set(1 if i <= 6 else 0)
+
+        half_year_toggle["state"] = 1
+
+    # Якщо зараз 1 — вибираємо 7–12
+    else:
+        for i in range(1, 13):
+            month_vars[i].set(1 if i > 6 else 0)
+
+        half_year_toggle["state"] = 0
+
+
+
+
+# Чекбокси 1–12
+# Чекбокси 1–12
+row = 0
+col = 0
+
+for m in range(1, 13):
+    var = tk.IntVar(value=1)
+    var.trace_add("write", schedule_update)
+    month_vars[m] = var
+
+    tk.Checkbutton(
+        month_frame,
+        text=f"{m:02}",
+        variable=var,
+        width=2,
+        bg="#ADD8E6"
+    ).grid(row=row, column=col, padx=2, pady=0)
+
+    col += 1
+    if col == 6:
+        col = 0
+        row += 1
+
+
+# ----- КНОПКИ (ТАКІ САМІ ЯК У РАЙОНАХ) -----
+button_row = row + 1
+
+# розтягуємо всі 6 колонок
+for i in range(6):
+    month_frame.grid_columnconfigure(i, weight=1)
+
+tk.Button(
+    month_frame,
+    text="За рік",
+    command=select_all_months,
+    width=10
+).grid(row=button_row, column=0, columnspan=2, padx=10, pady=(15, 5), sticky="e")
+
+tk.Button(
+    month_frame,
+    text="За півроку",
+    command=select_half_year,
+    width=10
+).grid(row=button_row, column=2, columnspan=2, padx=10, pady=(15, 5))
+
+tk.Button(
+    month_frame,
+    text="Зняти всі",
+    command=deselect_all_months,
+    width=10
+).grid(row=button_row, column=4, columnspan=2, padx=10, pady=(15, 5), sticky="w")
+
+
+
+# =========================================================
+# ОБ'ЄКТИ (ДВОКОЛОНКОВЕ РОЗТАШУВАННЯ)
+# =========================================================
+object_frame = tk.LabelFrame(
+    top_filter_frame,
+    text="ОБ'ЄКТИ",
+    font=("Arial", 12, "bold"),
+    bg="#ADD8E6"
+)
+
+object_frame.pack(side="left", fill="both", expand=True, padx=5)
+
+def select_all_objects():
+    for var in object_vars.values():
+        var.set(1)
+
+def deselect_all_objects():
+    for var in object_vars.values():
+        var.set(0)
+
+# очищаємо словник перед заповненням
+object_vars.clear()
+
+left_codes = [1601, 1602, 1603, 1604, 1605]
+right_codes = [1701, 1702, 1703, 1704, 1705, 1706, 1707]
+
+# ----- ЛІВА КОЛОНКА -----
+row_left = 0
+for code in left_codes:
+    if code in object_code_dict:
+        var = tk.IntVar(value=1)
+        var.trace_add("write", schedule_update)
+        object_vars[code] = var
+
+        tk.Checkbutton(
+            object_frame,
+            text=f"{code} — {object_code_dict[code]}",
+            variable=var,
+            anchor="w",
+            justify="left",
+            bg="#ADD8E6"
+        ).grid(row=row_left, column=0, sticky="w", padx=25, pady=2)
+
+        row_left += 1
+
+
+# ----- ПРАВА КОЛОНКА -----
+row_right = 0
+for code in right_codes:
+    if code in object_code_dict:
+        var = tk.IntVar(value=1)
+        var.trace_add("write", schedule_update)
+        object_vars[code] = var
+
+        tk.Checkbutton(
+            object_frame,
+            text=f"{code} — {object_code_dict[code]}",
+            variable=var,
+            anchor="w",
+            justify="left",
+            bg="#ADD8E6"
+        ).grid(row=row_right, column=1, sticky="w", padx=40, pady=2)
+
+        row_right += 1
+
+# ✅ ОЦЕ ПІСЛЯ ЦИКЛУ
+max_row = max(row_left, row_right)
+
+# ----- КНОПКИ -----
+tk.Button(
+    object_frame,
+    text="Обрати всі",
+    command=select_all_objects,
+    width=15
+).grid(row=max_row, column=0, pady=8)
+
+tk.Button(
+    object_frame,
+    text="Зняти всі",
+    command=deselect_all_objects,
+    width=15
+).grid(row=max_row, column=1, pady=8)
+
+# =========================================================
+# ПОСТРАЖДАЛІ (ФІЛЬТР)
+# =========================================================
+victim_frame = tk.LabelFrame(
+    top_filter_frame,
+    text="ПОСТРАЖДАЛІ",
+    font=("Arial", 12, "bold"),
+    bg="#ADD8E6"
+)
+
+victim_frame.pack(side="left", fill="both", expand=True, padx=5)
+
+# =========================================================
+# ПОСТРАЖДАЛІ (Radiobutton)
+# =========================================================
+
+victim_filter_var = tk.StringVar(value="all")
+
+def on_victim_change(*args):
+    schedule_update()
+
+victim_filter_var.trace_add("write", on_victim_change)
+
+tk.Radiobutton(
+    victim_frame,
+    text="Всі пожежі",
+    variable=victim_filter_var,
+    value="all",
+    bg="#ADD8E6"
+).pack(anchor="w", padx=15, pady=2)
+
+tk.Radiobutton(
+    victim_frame,
+    text="Із загибл",
+    variable=victim_filter_var,
+    value="dead",
+    bg="#ADD8E6"
+).pack(anchor="w", padx=15, pady=2)
+
+tk.Radiobutton(
+    victim_frame,
+    text="Із травм",
+    variable=victim_filter_var,
+    value="injured",
+    bg="#ADD8E6"
+).pack(anchor="w", padx=15, pady=2)
+
+tk.Radiobutton(
+    victim_frame,
+    text="Загибл і травм",
+    variable=victim_filter_var,
+    value="both",
+    bg="#ADD8E6"
+).pack(anchor="w", padx=15, pady=2)
+
+
+
+# =========================================================
+# КНОПКИ УПРАВЛІННЯ (НОВА СТРУКТУРА)
+# =========================================================
+
+button_frame = tk.Frame(root, bg="#F0FBFF")
+button_frame.pack(pady=15)
+
+# -------------------------
+# ПЕРШИЙ РЯД — EXCEL
+# -------------------------
+excel_row = tk.Frame(button_frame, bg="#F0FBFF")
+excel_row.pack(pady=(0, 12))
+
+tk.Button(
+    excel_row,
+    text="ОБРАТИ EXCEL ФАЙЛ",
+    command=load_excel_file,
+    height=2,
+    width=35,
+    bg="#444444",
+    fg="white",
+    font=("Arial", 12, "bold")
+).pack()
+
+# -------------------------
+# ДРУГИЙ РЯД — 3 КНОПКИ В ОДНУ СТРОКУ
+# -------------------------
+second_row = tk.Frame(button_frame, bg="#F0FBFF")
+second_row.pack()
+
+tk.Button(
+    second_row,
+    text="ЗБЕРЕГТИ В WORD",
+    command=export_to_word,
+    height=2,
+    width=25,
+    bg="#2E8B57",
+    fg="white",
+    font=("Arial", 10, "bold")
+).pack(side="left", padx=10)
+
+tk.Button(
+    second_row,
+    text="ОНОВИТИ ЗВІТ",
+    command=run_report,
+    height=2,
+    width=25,
+    bg="#8B0000",
+    fg="white",
+    font=("Arial", 10, "bold")
+).pack(side="left", padx=10)
+
+tk.Button(
+    second_row,
+    text="КОПІЮВАТИ ЗВІТ",
+    command=copy_full_report,
+    height=2,
+    width=25,
+    bg="#1E90FF",
+    fg="white",
+    font=("Arial", 10, "bold")
+).pack(side="left", padx=10)
+
+
+
+# =========================================================
+# ІНДИКАТОР СТАТУСУ
+# =========================================================
+status_label = tk.Label(
+    root,
+    text="Файл не завантажено",
+    font=("Arial", 11),
+    fg="gray",
+    bg="#F0FBFF"
+)
+status_label.pack(pady=(3, 1))
+
+update_label = tk.Label(
+    root,
+    text="",
+    font=("Arial", 11, "bold"),
+    fg="orange",
+    bg="#F0FBFF"
+)
+progress_label = tk.Label(
+    root,
+    text="",
+    font=("Arial", 11, "bold"),
+    fg="blue",
+    bg="#F0FBFF"
+)
+progress_label.pack(pady=(0, 2))
+
+progress_bar = ttk.Progressbar(
+    root,
+    orient="horizontal",
+    length=400,
+    mode="indeterminate"
+)
+
+# НЕ показуємо одразу!
+
+
+
+update_label.pack(pady=(0, 1))
+
+# ----- РОЗРОБНИК (ПРАВИЙ НИЖНІЙ КРАЙ НАД РЕЗУЛЬТАТОМ) -----
+developer_label = tk.Label(
+    root,
+    text="Розробник: Тєльнов А.І.",
+    font=("Arial", 11),
+    fg="gray",
+    bg="#F0FBFF"
+)
+
+developer_label.pack(anchor="e", padx=15, pady=(0, 2))
+
+text_area.pack(
+    padx=10,
+    pady=(0, 5),
+    fill=tk.BOTH,
+    expand=True
+)
+
+root.mainloop()
